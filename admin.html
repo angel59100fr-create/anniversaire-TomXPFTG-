@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Mes lettres pour Tom — espace d’écriture</title>
+<style>
+:root { --bg:#150507; --card:#f6eedc; --ink:#2a1a14; --burg:#5a1019; --gold:#b8975a; --line:rgba(184,151,90,.4); }
+* { box-sizing: border-box; }
+body { margin:0; background: radial-gradient(ellipse 100% 70% at 50% 0%, #34090f 0%, #170608 55%, #0b0304 100%) fixed; color:#eadfc4;
+       font-family: Georgia, 'Times New Roman', serif; font-size:17px; line-height:1.5;
+       padding: calc(16px + env(safe-area-inset-top,0px)) 14px calc(40px + env(safe-area-inset-bottom,0px)); min-height:100vh; }
+main { max-width: 640px; margin: 0 auto; }
+h1 { font-weight:400; font-style:italic; font-size:1.9rem; margin:.4rem 0 .2rem; color:#f0e4c6; }
+h2 { font-weight:400; font-style:italic; font-size:1.35rem; margin:0 0 .5rem; color:#3b1217; }
+p.sub { margin:0 0 1.2rem; color:#c9b88f; font-style:italic; }
+.card { background: linear-gradient(180deg,#f8f1e1,#f1e6cf); color:var(--ink); border-radius:6px; padding:1.1rem 1.1rem 1.2rem; margin:0 0 14px;
+        box-shadow:0 12px 22px -12px rgba(0,0,0,.8), inset 0 0 0 1px rgba(140,104,55,.3); }
+input[type=text], input[type=date], textarea { width:100%; font:inherit; color:var(--ink); background:rgba(255,255,255,.65);
+        border:1px solid rgba(110,72,40,.4); border-radius:8px; padding:.65rem .75rem; margin:.25rem 0 .8rem; }
+textarea { min-height:190px; resize:vertical; line-height:1.55; }
+label { font-size:.78rem; letter-spacing:.14em; text-transform:uppercase; color:#6d2630; font-weight:700; }
+button { font:inherit; cursor:pointer; border-radius:9999px; padding:.55rem 1.15rem; border:1px solid var(--burg); background:transparent; color:var(--burg);
+         font-size:.82rem; letter-spacing:.1em; text-transform:uppercase; font-weight:700; }
+button.primary { background:var(--burg); color:#f6e6cf; }
+button.danger { border-color:#9b2a2a; color:#9b2a2a; }
+button:disabled { opacity:.5; cursor:default; }
+.row { display:flex; flex-wrap:wrap; gap:8px; }
+.tabs { display:flex; gap:6px; margin:0 0 14px; flex-wrap:wrap; }
+.tabs button { color:#e3d3ac; border-color:var(--line); background:transparent; padding:.5rem .8rem; font-size:.74rem; }
+.tabs button.on { background:rgba(184,151,90,.22); border-color:var(--gold); }
+.item { padding:.9rem 1rem; }
+.item .t { font-style:italic; font-size:1.2rem; color:#3b1217; margin:0 0 .15rem; }
+.item .d { font-size:.78rem; letter-spacing:.14em; text-transform:uppercase; color:#8a6f4a; margin:0 0 .35rem; font-weight:700; }
+.item .x { margin:0 0 .7rem; color:#4a3a30; font-size:.98rem; }
+.top { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
+.dirty { color:#f0c27a; font-size:.9rem; font-style:italic; }
+#msg, #gmsg { min-height:1.4rem; margin:.4rem 0 0; font-style:italic; color:#5a1019; }
+.overlay { position:fixed; top:0; right:0; bottom:0; left:0; background:rgba(5,1,2,.9); z-index:20; overflow-y:auto; padding: calc(14px + env(safe-area-inset-top,0px)) 12px 30px; }
+.overlay[hidden] { display:none; }
+.overlay .card { max-width:640px; margin:0 auto; }
+small.help { color:#7a6a58; display:block; margin:-.4rem 0 .8rem; font-size:.85rem; line-height:1.4; }
+ol { padding-left:1.2rem; margin:.4rem 0 .6rem; }
+code { background:rgba(90,16,25,.1); padding:.05rem .35rem; border-radius:4px; word-break:break-all; font-size:.92rem; }
+</style>
+</head>
+<body>
+<main>
+  <section id="gate">
+    <h1>Mes lettres pour Tom</h1>
+    <p class="sub">Espace d’écriture réservé à Olivia.</p>
+    <div class="card">
+      <h2>Déverrouiller</h2>
+      <label for="pw">Mot de passe (la date)</label>
+      <input id="pw" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="13/12">
+      <div class="row"><button id="go" class="primary" type="button">Entrer</button></div>
+      <p id="gmsg"></p>
+    </div>
+  </section>
+
+  <section id="editor" hidden>
+    <div class="top">
+      <h1>Mes lettres pour Tom</h1>
+      <div><span id="dirty" class="dirty" hidden>Modifications non enregistrées</span></div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button type="button" data-tab="letters" class="on">Mes lettres</button>
+      <button type="button" data-tab="envelopes">Ouvre quand…</button>
+      <button type="button" data-tab="verses">Versets</button>
+      <button type="button" data-tab="settings">Enregistrer / Prévenir</button>
+    </div>
+    <div id="list"></div>
+    <div class="row" id="addrow" style="margin-top:6px"><button id="add" class="primary" type="button">Ajouter</button></div>
+  </section>
+
+  <div id="overlay" class="overlay" hidden><div class="card" id="form"></div></div>
+</main>
+
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function mk(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function pad2(n) { return ('0' + n).slice(-2); }
+function canonical(raw) {
+    var t = String(raw).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    t = t.replace(/\btreize\b/g, '13');
+    var hasMonthWord = /\b(decembre|decemb|dec)\b\.?/.test(t) || /decembre/.test(t);
+    t = t.replace(/decembre|decemb|\bdec\b/g, ' 12 ');
+    var groups = t.match(/\d+/g) || [];
+    var day = null, month = null;
+    if (hasMonthWord) {
+        var small = groups.filter(function(g) { return g.length <= 2 && g !== '12'; });
+        day = small.length ? small[0] : (groups[0] && groups[0].length <= 2 ? groups[0] : null);
+        month = '12';
+    } else if (groups.length === 1) {
+        var g = groups[0];
+        if (g.length === 4 || g.length === 6 || g.length === 8) { day = g.slice(0, 2); month = g.slice(2, 4); }
+    } else if (groups.length >= 2) {
+        if (groups[0].length === 4 && groups.length >= 3) { month = groups[1]; day = groups[2]; }   // 2026-12-13
+        else { day = groups[0]; month = groups[1]; }
+        if (parseInt(day, 10) === 12 && parseInt(month, 10) === 13) { day = '13'; month = '12'; }  // 12/13 à l'américaine
+    }
+    if (day !== null && month !== null && day.length <= 2 && month.length <= 2) {
+        return pad2(parseInt(day, 10)) + '/' + pad2(parseInt(month, 10));
+    }
+    return t;
+}
+  function toB64(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s); }
+  function fromB64(x) { var bin = atob(x), o = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i); return o; }
+  function deriveKey(pw, salt, n) {
+    return crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey'])
+      .then(function (base) { return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: n, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); });
+  }
+  function decryptPkg(pkg, pw) {
+    return deriveKey(pw, fromB64(pkg.s), pkg.n)
+      .then(function (key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(pkg.v) }, key, fromB64(pkg.c)); })
+      .then(function (buf) { return JSON.parse(new TextDecoder().decode(buf)); });
+  }
+  function encryptObj(obj, pw) {
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), n = 600000;
+    return deriveKey(pw, salt, n)
+      .then(function (key) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(JSON.stringify(obj))); })
+      .then(function (ct) { return { s: toB64(salt), v: toB64(iv), c: toB64(ct), n: n }; });
+  }
+  function rid() { var a = crypto.getRandomValues(new Uint8Array(5)), s = ''; for (var i = 0; i < a.length; i++) s += ('0' + a[i].toString(16)).slice(-2); return s; }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function fmt(iso) { try { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; } }
+
+  var data = null, pw = null, tab = 'letters', dirty = false, editing = null;
+  var SIGN = 'Quelqu’un qui t’aime et t’accompagne';
+  var LABEL = { letters: 'une lettre', envelopes: 'une enveloppe', verses: 'un verset' };
+
+  function setDirty(v) { dirty = v; $('dirty').hidden = !v; }
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+  /* ---------- connexion ---------- */
+  function gmsg(t) { $('gmsg').textContent = t; }
+  function loadPkg() {
+    var p;
+    try { p = fetch('contenu.json?v=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); }); }
+    catch (e) { p = Promise.reject(e); }
+    return p.catch(function () { return window.CONTENT_PAYLOAD || null; });
+  }
+  function enter() {
+    var val = $('pw').value.trim();
+    if (!val) { gmsg('Tape le mot de passe.'); return; }
+    pw = canonical(val); gmsg('Déverrouillage…');
+    loadPkg().then(function (pkg) {
+      if (!pkg) { startFresh(); return; }
+      return decryptPkg(pkg, pw).then(function (d) {
+        data = d; fixData(); showEditor();
+      }, function () { gmsg('Mot de passe incorrect.'); });
+    });
+  }
+  function fixData() { data.meta = data.meta || {}; ['verses', 'envelopes', 'letters'].forEach(function (k) { data[k] = data[k] || []; }); if (!data.meta.tomTopic) data.meta.tomTopic = 'lettres-pour-tom-' + rid() + rid(); }
+  function startFresh() { data = { meta: {}, verses: [], envelopes: [], letters: [] }; fixData(); setDirty(true); showEditor(); }
+  function showEditor() { $('gate').hidden = true; $('editor').hidden = false; render(); }
+
+  /* ---------- liste ---------- */
+  function render() {
+    var tabs = $('tabs').children;
+    for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-tab') === tab);
+    var list = $('list'); list.innerHTML = '';
+    $('addrow').hidden = tab === 'settings';
+    if (tab === 'settings') { renderSettings(list); return; }
+    $('add').textContent = 'Ajouter ' + LABEL[tab];
+    var arr = data[tab];
+    var order = arr.map(function (x, i) { return i; });
+    if (tab === 'letters') order.sort(function (a, b) { return String(arr[b].date).localeCompare(String(arr[a].date)); });
+    if (!arr.length) list.appendChild(mk('p', 'sub', 'Rien pour l’instant. Touche « Ajouter ».'));
+    order.forEach(function (idx, pos) {
+      var it = arr[idx], c = mk('div', 'card item');
+      c.appendChild(mk('p', 't', tab === 'verses' ? (it.ref || 'Verset') : (it.title || 'Sans titre')));
+      if (tab === 'verses' && it.theme) c.appendChild(mk('p', 'd', it.theme));
+      if (tab === 'letters' && it.date) c.appendChild(mk('p', 'd', fmt(it.date)));
+      var ex = String(tab === 'verses' ? it.text : it.body || ''); if (ex.length > 120) ex = ex.slice(0, 120) + '…';
+      c.appendChild(mk('p', 'x', ex));
+      var row = mk('div', 'row');
+      var be = mk('button', '', 'Modifier'); be.type = 'button'; be.onclick = function () { openForm(tab, idx); }; row.appendChild(be);
+      if (tab !== 'letters') {
+        var up = mk('button', '', '↑'); up.type = 'button'; up.disabled = idx === 0; up.onclick = function () { move(idx, -1); }; row.appendChild(up);
+        var dn = mk('button', '', '↓'); dn.type = 'button'; dn.disabled = idx === arr.length - 1; dn.onclick = function () { move(idx, 1); }; row.appendChild(dn);
+      }
+      var bd = mk('button', 'danger', 'Supprimer'); bd.type = 'button';
+      bd.onclick = function () { if (confirm('Supprimer définitivement ?')) { arr.splice(idx, 1); setDirty(true); render(); } };
+      row.appendChild(bd);
+      c.appendChild(row); list.appendChild(c);
+    });
+  }
+  function move(i, d) { var a = data[tab], j = i + d; if (j < 0 || j >= a.length) return; var t = a[i]; a[i] = a[j]; a[j] = t; setDirty(true); render(); }
+
+  /* ---------- formulaire ---------- */
+  function field(form, label, el, help) {
+    var l = mk('label', '', label); form.appendChild(l); form.appendChild(el);
+    if (help) form.appendChild(mk('small', 'help', help));
+  }
+  function inp(val, ph) { var i = mk('input'); i.type = 'text'; i.value = val || ''; if (ph) i.placeholder = ph; return i; }
+  function area(val) { var t = mk('textarea'); t.value = val || ''; return t; }
+  function openForm(type, idx) {
+    editing = { type: type, idx: idx };
+    var it = idx == null ? {} : JSON.parse(JSON.stringify(data[type][idx]));
+    var f = $('form'); f.innerHTML = '';
+    f.appendChild(mk('h2', '', (idx == null ? 'Ajouter ' : 'Modifier ') + LABEL[type]));
+    var F = {};
+    if (type === 'verses') {
+      F.ref = inp(it.ref, 'ex. Psaume 23:1 · LSG'); field(f, 'Référence', F.ref);
+      F.theme = inp(it.theme, 'ex. Sur la tentation'); F.theme.setAttribute('list', 'themes-dl'); field(f, 'Thème (facultatif)', F.theme, 'Les versets du même thème sont regroupés sous un titre dans le site.');
+      var dl = mk('datalist'); dl.id = 'themes-dl'; var seenT = {}; data.verses.forEach(function (v) { if (v.theme && !seenT[v.theme]) { seenT[v.theme] = 1; var o = mk('option'); o.value = v.theme; dl.appendChild(o); } }); f.appendChild(dl);
+      F.text = area(it.text); field(f, 'Texte du verset', F.text);
+    } else if (type === 'envelopes') {
+      F.title = inp(it.title, 'Ouvre quand…'); field(f, 'Titre de l’enveloppe', F.title, 'Commence par « Ouvre quand… ».');
+      F.body = area(it.body); field(f, 'Message', F.body);
+      F.sign = inp(it.sign == null ? SIGN : it.sign); field(f, 'Signature', F.sign);
+    } else {
+      F.title = inp(it.title, 'Titre de la lettre'); field(f, 'Titre', F.title);
+      var d = mk('input'); d.type = 'date'; d.value = it.date || today(); F.date = d; field(f, 'Date', d, 'Elle sert à classer les lettres : la plus récente apparaît en premier.');
+      F.body = area(it.body); field(f, 'Lettre', F.body, 'Les retours à la ligne sont conservés.');
+      F.sign = inp(it.sign == null ? SIGN : it.sign); field(f, 'Signature', F.sign);
+    }
+    var row = mk('div', 'row');
+    var ok = mk('button', 'primary', 'Valider'); ok.type = 'button';
+    ok.onclick = function () {
+      var o = { id: it.id || rid() };
+      for (var k in F) o[k] = F[k].value;
+      if (type === 'verses' && !o.text.trim()) { alert('Le texte du verset est vide.'); return; }
+      if (type !== 'verses' && !(o.body || '').trim()) { alert('Le message est vide.'); return; }
+      if (type === 'envelopes' && !(o.title || '').trim()) { alert('Donne un titre à l’enveloppe.'); return; }
+      if (idx == null) data[type].push(o); else data[type][idx] = o;
+      setDirty(true); $('overlay').hidden = true; render();
+    };
+    var ca = mk('button', '', 'Annuler'); ca.type = 'button'; ca.onclick = function () { $('overlay').hidden = true; };
+    row.appendChild(ok); row.appendChild(ca); f.appendChild(row);
+    $('overlay').hidden = false; $('overlay').scrollTop = 0;
+  }
+
+  /* ---------- enregistrer + prévenir ---------- */
+  function renderSettings(list) {
+    var c1 = mk('div', 'card');
+    c1.appendChild(mk('h2', '', '1. Enregistrer tes changements'));
+    c1.appendChild(mk('p', '', 'Cette étape crée le fichier « contenu.json » (chiffré) qui contient toutes tes lettres, enveloppes et versets.'));
+    var row = mk('div', 'row');
+    var sv = mk('button', 'primary', 'Enregistrer contenu.json'); sv.type = 'button'; sv.onclick = save; row.appendChild(sv);
+    var sh = mk('button', '', 'Partager le fichier'); sh.type = 'button'; sh.onclick = function () { save(true); }; row.appendChild(sh);
+    c1.appendChild(row);
+    c1.appendChild(mk('p', '', 'Ensuite, dans GitHub : ouvre ton dépôt, touche « Add file » puis « Upload files », choisis ce « contenu.json » (il remplace l’ancien), puis « Commit changes ». Attends 1 à 2 minutes.'));
+    c1.appendChild(mk('p', '', '')); c1.lastChild.id = 'msg';
+    list.appendChild(c1);
+
+    var c2 = mk('div', 'card');
+    c2.appendChild(mk('h2', '', '2. Prévenir Tom'));
+    c2.appendChild(mk('p', '', 'Une fois le fichier envoyé sur GitHub, envoie-lui une notification. Il la reçoit s’il a activé les notifications depuis la section « Mes lettres » du site.'));
+    var m = inp('Olivia a ajouté une nouvelle lettre pour toi.'); field(c2, 'Message de la notification', m);
+    var n = mk('button', 'primary', 'Envoyer la notification à Tom'); n.type = 'button';
+    var res = mk('p', '', ''); res.id = 'nres';
+    n.onclick = function () {
+      var topic = data.meta.tomTopic, text = m.value.trim() || 'Une nouvelle lettre t’attend.';
+      var url = 'https://ntfy.sh/' + encodeURIComponent(topic) + '/publish?title=' + encodeURIComponent('Un mot d’Olivia') + '&message=' + encodeURIComponent(text) + '&priority=4&tags=love_letter';
+      res.textContent = 'Envoi…';
+      fetch(url, { mode: 'no-cors' }).then(function () { res.textContent = 'Notification envoyée (Tom la reçoit s’il est abonné).'; })
+        .catch(function () { res.textContent = 'Envoi bloqué (normal dans un aperçu). Depuis ton vrai site, ça partira.'; });
+    };
+    c2.appendChild(n); c2.appendChild(res);
+    list.appendChild(c2);
+
+    var c3 = mk('div', 'card');
+    c3.appendChild(mk('h2', '', 'Le sujet de Tom'));
+    c3.appendChild(mk('p', '', 'C’est le « nom secret » auquel Tom s’abonne dans l’appli ntfy. Le site le lui montre tout seul, tu n’as rien à lui envoyer :'));
+    c3.appendChild(mk('code', '', data.meta.tomTopic));
+    list.appendChild(c3);
+  }
+  function save(share) {
+    var msg = $('msg'); msg.textContent = 'Chiffrement en cours…';
+    encryptObj(data, pw).then(function (pkg) {
+      var text = JSON.stringify(pkg);
+      var file = new File([text], 'contenu.json', { type: 'application/json' });
+      if (share === true && navigator.canShare && navigator.canShare({ files: [file] })) {
+        return navigator.share({ files: [file] }).then(function () { setDirty(false); msg.textContent = 'Fichier partagé. Mets-le maintenant sur GitHub.'; });
+      }
+      var url = URL.createObjectURL(file), a = document.createElement('a');
+      a.href = url; a.download = 'contenu.json'; document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 2000);
+      setDirty(false); msg.textContent = 'Fichier « contenu.json » téléchargé. Mets-le maintenant sur GitHub (voir ci-dessus).';
+    }).catch(function () { msg.textContent = 'Impossible d’enregistrer : réessaie.'; });
+  }
+
+  $('go').onclick = enter;
+  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') enter(); });
+  $('tabs').addEventListener('click', function (e) { var t = e.target.getAttribute && e.target.getAttribute('data-tab'); if (t) { tab = t; render(); } });
+  $('add').onclick = function () { openForm(tab, null); };
+})();
+</script>
+</body>
+</html>
